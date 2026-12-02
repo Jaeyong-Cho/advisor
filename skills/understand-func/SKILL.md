@@ -12,7 +12,7 @@ Understand one function deeply enough to predict its observable behavior without
 
 Use this action when a concrete function's contract does not answer the current question, or when review or root-cause work requires its actual behavior. Provide a file path, function symbol, and the behavior to explain.
 
-[How](../how/SKILL.md) owns subsystem-level explanations.
+Use pstack's `how` skill for subsystem-level explanations.
 
 ## Steps
 

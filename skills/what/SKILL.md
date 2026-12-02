@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # What
 
-Explain the current meaning and contract of a code element, feature, or domain concept. Give the reader a reliable answer to what it is and what it does before descending into implementation details. Use [How](../how/SKILL.md) for execution flow and [Why](../why/SKILL.md) for motivation or history.
+Explain the current meaning and contract of a code element, feature, or domain concept. Give the reader a reliable answer to what it is and what it does before descending into implementation details. Use pstack's `how` for execution flow and `why` for motivation or history.
 
 ## Steps
 
@@ -38,4 +38,4 @@ Link to specific files and symbols. Do not turn the answer into a source invento
 
 ## Done When
 
-The reader can say what the target is, what observable behavior it provides, where responsibility lies, and which claims are verified. Follow a newly raised flow question with [How](../how/SKILL.md), or a rationale question with [Why](../why/SKILL.md).
+The reader can say what the target is, what observable behavior it provides, where responsibility lies, and which claims are verified. Follow a newly raised flow question with pstack's `how` skill, or a rationale question with `why`.

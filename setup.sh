@@ -6,14 +6,15 @@ usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [pi|claude|copilot|agents|codex|kiro] [skills-directory]
 
-Install every bundled skill and Ponytail into a flat skill directory.
+Install every bundled skill, Ponytail, and the official pstack skills into
+a flat skill directory. pstack is installed using the skills.sh CLI (npx).
 Install mattpocock/skills as a plugin for Claude Code, Copilot CLI, and Codex
 when using the default directory and a CLI with plugin support.
 Archive matching standalone copies after installing the plugin.
 Otherwise, copy mattpocock/skills into the selected skill directory.
 Copy AGENTS.md to the agent configuration directory containing that skill directory.
 Move previously installed deprecated Advisor skills outside the skill directory.
-External skills are downloaded from GitHub; curl, tar, and network access are required.
+External skills are downloaded from GitHub; curl, tar, npx, and network access are required.
 
 Agent directories:
   pi       ~/.pi/agent/skills
@@ -79,6 +80,17 @@ curl --fail --silent --show-error --location \
   "https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md" \
   --output "$external_skills/ponytail/SKILL.md"
 
+(
+  cd "$external_skills"
+  npx --yes skills add https://github.com/cursor/plugins/tree/main/pstack/skills \
+    --skill '*' --agent universal --yes --copy
+)
+pstack_dir="$external_skills/.agents/skills"
+if [[ ! -f "$pstack_dir/poteto-mode/SKILL.md" ]]; then
+  echo "pstack installation did not produce poteto-mode." >&2
+  exit 1
+fi
+
 plugin_command=""
 marketplace="mattpocock"
 case "$agent" in
@@ -90,12 +102,15 @@ case "$agent" in
   codex) plugin_command="add" ;;
 esac
 
-source_skills=("$source_dir"/* "$external_skills/ponytail")
+source_skills=("$source_dir"/* "$external_skills/ponytail" "$pstack_dir"/*)
 if [[ "$target_dir" == "$default_target" && -n "$plugin_command" ]] &&
   command -v "$agent" >/dev/null 2>&1 &&
   "$agent" plugin "$plugin_command" --help >/dev/null 2>&1; then
   if [[ "$marketplace" == "mattpocock" ]]; then
-    "$agent" plugin marketplace add mattpocock/skills
+    if [[ "$agent" != "copilot" ]] ||
+      ! copilot plugin marketplace browse "$marketplace" >/dev/null 2>&1; then
+      "$agent" plugin marketplace add mattpocock/skills
+    fi
   fi
   "$agent" plugin "$plugin_command" "mattpocock-skills@$marketplace"
 
@@ -133,9 +148,32 @@ else
     -C "$external_skills/mattpocock" --strip-components=1
 
   while IFS= read -r -d '' skill_file; do
-    source_skills+=("$(dirname "$skill_file")")
+    skill_dir="$(dirname "$skill_file")"
+    [[ -f "$pstack_dir/${skill_dir##*/}/SKILL.md" ]] && continue
+    source_skills+=("$skill_dir")
   done < <(find "$external_skills/mattpocock/skills" -name SKILL.md -type f -print0)
 fi
+
+archive_dir=""
+for deprecated_skill in "$script_dir"/deprecated/*; do
+  [[ -f "$deprecated_skill/SKILL.md" ]] || continue
+  skill_name="${deprecated_skill##*/}"
+  installed_skill="$target_dir/$skill_name"
+  [[ -d "$installed_skill" ]] || continue
+
+  # A pstack skill can reuse a deprecated Advisor skill's name.
+  if [[ -f "$pstack_dir/$skill_name/SKILL.md" ]] &&
+    ! diff -qr "$deprecated_skill" "$installed_skill" >/dev/null; then
+    continue
+  fi
+
+  if [[ -z "$archive_dir" ]]; then
+    mkdir -p "$agent_config_dir/deprecated"
+    archive_dir="$(mktemp -d "$agent_config_dir/deprecated/advisor-skills.XXXXXX")"
+  fi
+  mv "$installed_skill" "$archive_dir/"
+  echo "Archived $installed_skill -> $archive_dir/"
+done
 
 mkdir -p "$target_dir"
 installed=0
@@ -169,20 +207,6 @@ fi
 
 cp "$script_dir/AGENTS.md" "$agent_config_dir/AGENTS.md"
 echo "Installed AGENTS.md -> $agent_config_dir/AGENTS.md"
-
-archive_dir=""
-for deprecated_skill in "$script_dir"/deprecated/*; do
-  [[ -f "$deprecated_skill/SKILL.md" ]] || continue
-  installed_skill="$target_dir/$(basename "$deprecated_skill")"
-  [[ -d "$installed_skill" ]] || continue
-
-  if [[ -z "$archive_dir" ]]; then
-    mkdir -p "$agent_config_dir/deprecated"
-    archive_dir="$(mktemp -d "$agent_config_dir/deprecated/advisor-skills.XXXXXX")"
-  fi
-  mv "$installed_skill" "$archive_dir/"
-  echo "Archived $installed_skill -> $archive_dir/"
-done
 
 setup_bin() {
   local bin_src="$script_dir/bin"
