@@ -6,8 +6,8 @@ usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [pi|claude|copilot|agents|codex|kiro] [skills-directory]
 
-Install every bundled skill, Ponytail, and the official pstack skills into
-a flat skill directory. pstack is installed using the skills.sh CLI (npx).
+Install every bundled skill, Ponytail, deslop, and the official pstack skills
+into a flat skill directory. deslop and pstack use the skills.sh CLI (npx).
 Install mattpocock/skills as a plugin for Claude Code, Copilot CLI, and Codex
 when using the default directory and a CLI with plugin support.
 Archive matching standalone copies after installing the plugin.
@@ -84,10 +84,16 @@ curl --fail --silent --show-error --location \
   cd "$external_skills"
   npx --yes skills add https://github.com/cursor/plugins/tree/main/pstack/skills \
     --skill '*' --agent universal --yes --copy
+  npx --yes skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills \
+    --skill deslop --agent universal --yes --copy
 )
-pstack_dir="$external_skills/.agents/skills"
-if [[ ! -f "$pstack_dir/poteto-mode/SKILL.md" ]]; then
+cli_skills_dir="$external_skills/.agents/skills"
+if [[ ! -f "$cli_skills_dir/poteto-mode/SKILL.md" ]]; then
   echo "pstack installation did not produce poteto-mode." >&2
+  exit 1
+fi
+if [[ ! -f "$cli_skills_dir/deslop/SKILL.md" ]]; then
+  echo "deslop installation did not produce SKILL.md." >&2
   exit 1
 fi
 
@@ -102,7 +108,7 @@ case "$agent" in
   codex) plugin_command="add" ;;
 esac
 
-source_skills=("$source_dir"/* "$external_skills/ponytail" "$pstack_dir"/*)
+source_skills=("$source_dir"/* "$external_skills/ponytail" "$cli_skills_dir"/*)
 if [[ "$target_dir" == "$default_target" && -n "$plugin_command" ]] &&
   command -v "$agent" >/dev/null 2>&1 &&
   "$agent" plugin "$plugin_command" --help >/dev/null 2>&1; then
@@ -149,7 +155,7 @@ else
 
   while IFS= read -r -d '' skill_file; do
     skill_dir="$(dirname "$skill_file")"
-    [[ -f "$pstack_dir/${skill_dir##*/}/SKILL.md" ]] && continue
+    [[ -f "$cli_skills_dir/${skill_dir##*/}/SKILL.md" ]] && continue
     source_skills+=("$skill_dir")
   done < <(find "$external_skills/mattpocock/skills" -name SKILL.md -type f -print0)
 fi
@@ -161,8 +167,8 @@ for deprecated_skill in "$script_dir"/deprecated/*; do
   installed_skill="$target_dir/$skill_name"
   [[ -d "$installed_skill" ]] || continue
 
-  # A pstack skill can reuse a deprecated Advisor skill's name.
-  if [[ -f "$pstack_dir/$skill_name/SKILL.md" ]] &&
+  # An external skill can reuse a deprecated Advisor skill's name.
+  if [[ -f "$cli_skills_dir/$skill_name/SKILL.md" ]] &&
     ! diff -qr "$deprecated_skill" "$installed_skill" >/dev/null; then
     continue
   fi
