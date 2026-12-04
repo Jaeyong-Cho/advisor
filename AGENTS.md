@@ -1,5 +1,5 @@
 # Herdr Core Manual
-Run `hc --skill` to see herdr manual and follow the instructions to work with subagent at the herdr terminal workflow.
+Run `hc --skill` to view the Herdr manual. Follow the instructions to use subagent orchestration in the Herdr terminal workflow.
     
 # AGENTS.md
 
