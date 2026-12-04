@@ -1,13 +1,3 @@
-# Herdr subagent delegation
-
-When `$HC_TERMINAL_ID` is set and you are about to delegate work, run `hc --skill` and `herdr-app --skill` before launching a subagent. This applies to user-requested and automatic delegation in local and remote Herdr workspaces, regardless of which agent CLI is running. Use Herdr for every such delegation. If Herdr cannot show a split, follow the fallback below.
-
-1. Run `herdr-app ls` to find the pane for your terminal. In a workspace opened through Herdr Machines, use that machine's terminal address as shown by the app. Check that you can reach the app controlling that workspace before starting a worker.
-2. Focus the parent pane if needed. Run `herdr-app do terminal.open --place right --folder <project-directory> --name <worker-name> --argv <interactive-agent-argv-json>` so the agent receives the window's theme at startup. Use `herdr-app ls` to confirm the new terminal is in the parent's tab.
-3. Give the worker a scoped task through the agent CLI's startup prompt, or use `hc send` once the agent is ready. Verify it received the task. Use the worker's returned terminal address with `hc` to communicate and collect its result.
-
-If the app is unreachable, the parent pane cannot be identified, or the worker cannot be shown in the parent's tab, report the specific blocker and continue what you can in the main session. Clean up any unused worker you started. Use the main session as the fallback for that delegation.
-
 # AGENTS.md
 
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
