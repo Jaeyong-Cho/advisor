@@ -100,10 +100,7 @@ fi
 plugin_command=""
 marketplace="mattpocock"
 case "$agent" in
-  claude)
-    plugin_command="install"
-    marketplace="claude-plugins-official"
-    ;;
+  claude) plugin_command="install" ;;
   copilot) plugin_command="install" ;;
   codex) plugin_command="add" ;;
 esac
@@ -112,11 +109,9 @@ source_skills=("$source_dir"/* "$external_skills/ponytail" "$cli_skills_dir"/*)
 if [[ "$target_dir" == "$default_target" && -n "$plugin_command" ]] &&
   command -v "$agent" >/dev/null 2>&1 &&
   "$agent" plugin "$plugin_command" --help >/dev/null 2>&1; then
-  if [[ "$marketplace" == "mattpocock" ]]; then
-    if [[ "$agent" != "copilot" ]] ||
-      ! copilot plugin marketplace browse "$marketplace" >/dev/null 2>&1; then
-      "$agent" plugin marketplace add mattpocock/skills
-    fi
+  if [[ "$agent" != "copilot" ]] ||
+    ! copilot plugin marketplace browse "$marketplace" >/dev/null 2>&1; then
+    "$agent" plugin marketplace add mattpocock/skills
   fi
   "$agent" plugin "$plugin_command" "mattpocock-skills@$marketplace"
 
