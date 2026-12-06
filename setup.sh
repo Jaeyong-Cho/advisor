@@ -14,6 +14,8 @@ Archive matching standalone copies after installing the plugin.
 Otherwise, copy mattpocock/skills into the selected skill directory.
 Copy AGENTS.md to the agent configuration directory containing that skill directory.
 Move previously installed deprecated Advisor skills outside the skill directory.
+For claude, register tmux-agent-status hooks in settings.json so the tmux
+status line shows Claude's state (requires the TPM plugin and jq).
 External skills are downloaded from GitHub; curl, tar, npx, and network access are required.
 
 Agent directories:
@@ -222,6 +224,37 @@ setup_bin() {
 }
 
 setup_bin
+
+# https://github.com/samleeney/tmux-agent-status shows Claude's state in the
+# tmux status line. Skip when the TPM plugin or jq is missing.
+setup_tmux_agent_status() {
+  local hook_script="$HOME/.tmux/plugins/tmux-agent-status/hooks/better-hook.sh"
+  [[ -x "$hook_script" ]] || return 0
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "jq not found, skipping tmux-agent-status hooks" >&2
+    return 0
+  fi
+
+  local settings="$agent_config_dir/settings.json"
+  [[ -f "$settings" ]] || echo '{}' > "$settings"
+
+  local event cmd tmp
+  for event in UserPromptSubmit PreToolUse Stop Notification; do
+    cmd="~/.tmux/plugins/tmux-agent-status/hooks/better-hook.sh $event"
+    tmp="$(mktemp)"
+    jq --arg event "$event" --arg cmd "$cmd" '
+      .hooks[$event] = ((.hooks[$event] // []) as $existing |
+        if ($existing | any(.hooks[]?.command == $cmd)) then $existing
+        else $existing + [{"hooks": [{"type": "command", "command": $cmd}]}]
+        end)
+    ' "$settings" > "$tmp" && mv "$tmp" "$settings"
+  done
+  echo "Installed tmux-agent-status hooks -> $settings"
+}
+
+if [[ "$agent" == "claude" ]]; then
+  setup_tmux_agent_status
+fi
 
 # Keep the skill-copy command independent from Pi package installation.
 # Run ./install-pi.sh separately when configuring the Pi runtime.
