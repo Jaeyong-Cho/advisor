@@ -15,7 +15,8 @@ Otherwise, copy mattpocock/skills into the selected skill directory.
 Copy AGENTS.md to the agent configuration directory containing that skill directory.
 Move previously installed deprecated Advisor skills outside the skill directory.
 For claude, register tmux-agent-status hooks in settings.json so the tmux
-status line shows Claude's state (requires the TPM plugin and jq).
+status line shows Claude's state (requires the TPM plugin and jq), and
+install the Advisor status line script into settings.json (requires jq).
 External skills are downloaded from GitHub; curl, tar, npx, and network access are required.
 
 Agent directories:
@@ -252,8 +253,30 @@ setup_tmux_agent_status() {
   echo "Installed tmux-agent-status hooks -> $settings"
 }
 
+# Status line modeled on the oh-my-zsh token-light prompt, plus model,
+# context, and 5h/7d usage. The script reads its input with jq.
+setup_claude_statusline() {
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "jq not found, skipping Claude status line" >&2
+    return 0
+  fi
+
+  local script="$agent_config_dir/statusline.sh"
+  local settings="$agent_config_dir/settings.json"
+  cp "$script_dir/config/claude-statusline.sh" "$script"
+  chmod +x "$script"
+  [[ -f "$settings" ]] || echo '{}' > "$settings"
+
+  local tmp
+  tmp="$(mktemp)"
+  jq --arg cmd "bash $script" '.statusLine = {"type": "command", "command": $cmd}' \
+    "$settings" > "$tmp" && mv "$tmp" "$settings"
+  echo "Installed Claude status line -> $script"
+}
+
 if [[ "$agent" == "claude" ]]; then
   setup_tmux_agent_status
+  setup_claude_statusline
 fi
 
 # Keep the skill-copy command independent from Pi package installation.
