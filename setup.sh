@@ -8,6 +8,8 @@ Usage: ./setup.sh [pi|claude|copilot|agents|codex|kiro] [skills-directory]
 
 Install every bundled skill, Ponytail, deslop, and the official pstack skills
 into a flat skill directory. deslop and pstack use the skills.sh CLI (npx).
+For claude with the default directory and plugin support, install pstack as
+the pstack@cursor-plugins plugin instead and archive standalone pstack copies.
 Install mattpocock/skills as a plugin for Claude Code, Copilot CLI, and Codex
 when using the default directory and a CLI with plugin support.
 Archive matching standalone copies after installing the plugin.
@@ -83,23 +85,6 @@ curl --fail --silent --show-error --location \
   "https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md" \
   --output "$external_skills/ponytail/SKILL.md"
 
-(
-  cd "$external_skills"
-  npx --yes skills add https://github.com/cursor/plugins/tree/main/pstack/skills \
-    --skill '*' --agent universal --yes --copy
-  npx --yes skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills \
-    --skill deslop --agent universal --yes --copy
-)
-cli_skills_dir="$external_skills/.agents/skills"
-if [[ ! -f "$cli_skills_dir/poteto-mode/SKILL.md" ]]; then
-  echo "pstack installation did not produce poteto-mode." >&2
-  exit 1
-fi
-if [[ ! -f "$cli_skills_dir/deslop/SKILL.md" ]]; then
-  echo "deslop installation did not produce SKILL.md." >&2
-  exit 1
-fi
-
 plugin_command=""
 marketplace="mattpocock"
 case "$agent" in
@@ -108,10 +93,38 @@ case "$agent" in
   codex) plugin_command="add" ;;
 esac
 
-source_skills=("$source_dir"/* "$external_skills/ponytail" "$cli_skills_dir"/*)
+use_plugins=false
 if [[ "$target_dir" == "$default_target" && -n "$plugin_command" ]] &&
   command -v "$agent" >/dev/null 2>&1 &&
   "$agent" plugin "$plugin_command" --help >/dev/null 2>&1; then
+  use_plugins=true
+fi
+
+# Claude Code installs pstack as a plugin, following the pstack README.
+pstack_plugin=false
+[[ "$agent" == "claude" && "$use_plugins" == true ]] && pstack_plugin=true
+
+(
+  cd "$external_skills"
+  if [[ "$pstack_plugin" != true ]]; then
+    npx --yes skills add https://github.com/cursor/plugins/tree/main/pstack/skills \
+      --skill '*' --agent universal --yes --copy
+  fi
+  npx --yes skills add https://github.com/michael-denyer/pstack-claude/tree/main/plugins/pstack/skills \
+    --skill deslop --agent universal --yes --copy
+)
+cli_skills_dir="$external_skills/.agents/skills"
+if [[ "$pstack_plugin" != true && ! -f "$cli_skills_dir/poteto-mode/SKILL.md" ]]; then
+  echo "pstack installation did not produce poteto-mode." >&2
+  exit 1
+fi
+if [[ ! -f "$cli_skills_dir/deslop/SKILL.md" ]]; then
+  echo "deslop installation did not produce SKILL.md." >&2
+  exit 1
+fi
+
+source_skills=("$source_dir"/* "$external_skills/ponytail" "$cli_skills_dir"/*)
+if [[ "$use_plugins" == true ]]; then
   if [[ "$agent" != "copilot" ]] ||
     ! copilot plugin marketplace browse "$marketplace" >/dev/null 2>&1; then
     "$agent" plugin marketplace add mattpocock/skills
@@ -143,6 +156,26 @@ if [[ "$target_dir" == "$default_target" && -n "$plugin_command" ]] &&
       echo "Archived $installed_skill -> $mattpocock_archive/"
     done
   done
+
+  if [[ "$pstack_plugin" == true ]]; then
+    claude plugin marketplace add cursor/plugins
+    claude plugin install pstack@cursor-plugins
+
+    # Archive standalone pstack copies an earlier run installed with skills.sh.
+    pstack_archive=""
+    for plugin_skill in "$agent_config_dir/plugins/cache/cursor-plugins/pstack"/*/skills/*; do
+      skill_name="$(basename "$plugin_skill")"
+      installed_skill="$target_dir/$skill_name"
+      [[ -f "$plugin_skill/SKILL.md" && -d "$installed_skill" ]] || continue
+
+      if [[ -z "$pstack_archive" ]]; then
+        mkdir -p "$agent_config_dir/deprecated"
+        pstack_archive="$(mktemp -d "$agent_config_dir/deprecated/pstack-skills.XXXXXX")"
+      fi
+      mv "$installed_skill" "$pstack_archive/"
+      echo "Archived $installed_skill -> $pstack_archive/"
+    done
+  fi
 else
   curl --fail --silent --show-error --location \
     "https://codeload.github.com/mattpocock/skills/tar.gz/refs/heads/main" \
