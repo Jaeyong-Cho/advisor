@@ -12,14 +12,15 @@ A project setup always wins: the global gate leaves every repo that has a `docs/
 
 ## 1. Choose the scope and the agents
 
-Ask the user both questions together, and wait for the answers:
+Ask the user these questions together, and wait for the answers:
 
 - **Scope**: **project** (recommended, the default) sets up this repo and is committed with it. **Global** sets up this user's agents for every git repo that has no project setup.
 - **Agents**: which of Claude Code, Codex, Copilot CLI, Kiro, and pi to configure. Recommend the agent you are running in. Mention the others that are installed (`command -v claude codex copilot kiro-cli pi`) or already configured in the repo.
+- **Commit check**: whether to also install a `commit-msg` git hook that refuses commits, by anyone in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. **No** is the default. Without it the agents' hooks still work, but the trailer is only an instruction. The question about closing a committed ticket, and the file that `finish` requires, miss commits that lack it.
 
 Outside a git repo, only global is possible.
 
-**Done when:** the user has chosen one scope and at least one agent.
+**Done when:** the user has chosen one scope, at least one agent, and whether to install the commit check.
 
 The scope decides these values, used in every step below:
 
@@ -48,8 +49,8 @@ For an agent that is not in the table, look up its hook documentation. If it can
 - Run `task --version </dev/null` and `jq --version`. If either is missing, stop and tell the user how to install it (`brew install task jq` on macOS). If `~/.taskrc` is missing, ask the user to run `task` once and accept creating it.
 - Read the files from step 1 that already exist, for the chosen scope and agents. For project, also read `AGENTS.md` and `CLAUDE.md`.
 - For Kiro, check the version: these hooks need CLI 3 or IDE 1.0. With an older one, give it the instructions only.
-- Project: find the current git hooks: `git config --show-origin core.hooksPath`, and any file in `$(git rev-parse --git-common-dir)/hooks` that does not end in `.sample`.
-- Global: run `git --version`. The commit check needs Git 2.54, which can run hooks from its configuration beside a repo's own.
+- Project, with the commit check: find the current git hooks: `git config --show-origin core.hooksPath`, and any file in `$(git rev-parse --git-common-dir)/hooks` that does not end in `.sample`.
+- Global, with the commit check: run `git --version`. It needs Git 2.54, which can run hooks from its configuration beside a repo's own.
 
 **Done when:** `task` runs without prompting, and you know which tracker, gate, and hooks are already configured.
 
@@ -79,9 +80,9 @@ Show the user the scope, the agents, the project name and source paths if chosen
 
 - file edits by the chosen agents while no ticket of the project is started
 - `task <uuid> done` from those agents, in favour of `<gate> finish`
-- commits by anyone, in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. For project, everyone who commits needs `task`, `jq`, and that ticket in their own database. For global, this applies to the user's own commits in every covered repo.
+- with the commit check: commits by anyone, in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. For project, everyone who commits needs `task`, `jq`, and that ticket in their own database. For global, this applies to the user's own commits in every covered repo.
 
-If another tracker is configured in the chosen scope, say that this replaces it and that its issues are not migrated. If git hooks exist, say how the commit check joins them (step 5).
+If another tracker is configured in the chosen scope, say that this replaces it and that its issues are not migrated. If the commit check is chosen and git hooks exist, say how it joins them (step 5).
 
 **Done when:** the user has approved.
 
@@ -91,12 +92,12 @@ Replace the placeholders of step 1 in every file. Write the agents' hook files l
 
 1. `<tracker>` from [issue-tracker-taskwarrior.md](./issue-tracker-taskwarrior.md). Keep the placeholders not named here.
    - Project: replace every `<project>`, and `<sources>` with the source paths.
-   - If the commit check of item 3 is skipped, leave its sentence out of the rules table.
+   - If the commit check of item 3 is not chosen or is skipped, leave its sentence out of the rules table.
    - Global: replace the `**Project:**` line with "**Project:** `<project>` below stands for the name that `<gate> list` prints first, run in the repo." and keep the other `<project>`s. Replace every `<sources>`, with its backticks, with "any file".
 2. `<gate>` from [ticket-gate.sh](./ticket-gate.sh), executable.
    - Project: replace `<project>`, and `<sources>` with the source paths separated by spaces, each quoted if it needs it.
    - Global: replace `<project>` with nothing, which leaves `PROJECT=''`, and `<sources>` with `'*'`, quotes included.
-3. The commit check, `<gate> commit-msg <message-file>`.
+3. Only if chosen: the commit check, `<gate> commit-msg <message-file>`.
    - Project, with no git hooks: write an executable `.githooks/commit-msg` containing `#!/bin/bash` and `exec scripts/ticket-gate.sh commit-msg "$1"`. `<gate> list` points `core.hooksPath` at `.githooks` when it is unset.
    - Project, with `core.hooksPath` set by the repo: add the command to the `commit-msg` hook there.
    - Project, with hooks only in the git directory, or `core.hooksPath` set globally: setting `core.hooksPath` for the repo would disable those hooks. Ask the user whether to move them into `.githooks` or skip the commit check.
@@ -130,7 +131,7 @@ If neither exists, ignore this section.
 ## 6. Verify
 
 - `<gate> list` prints the open tickets without an error. For global, run it in a git repo without a project setup, since it prints nothing elsewhere.
-- Unless the commit check was skipped: for project, `git config core.hooksPath` names the directory that holds it. For global, `git hook list commit-msg` includes `ticket-gate`.
+- If the commit check was installed: for project, `git config core.hooksPath` names the directory that holds it. For global, `git hook list commit-msg` includes `ticket-gate`.
 - `jq .` succeeds on every JSON hook file written.
 
 **Done when:** all three hold.
@@ -143,5 +144,5 @@ Tell the user the scope, the agents, the files written, and that `<gate> list` l
 - **Copilot and pi** load project hooks only in a trusted folder.
 - **Copilot** also runs the hooks in a repo's `.claude/settings.json`. With both configured the checks run twice, which is harmless.
 - **Kiro** cannot continue a finished turn, so the question about closing a ticket reaches the agent only as context.
-- **Project**: committing the setup itself already needs a started ticket. Offer to create one.
+- **Project, with the commit check**: committing the setup itself already needs a started ticket. Offer to create one.
 - **Global**: how to rename or exclude a repo (step 3), and that running this skill for a project replaces the global setup in that repo.
