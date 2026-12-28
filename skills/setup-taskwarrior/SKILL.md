@@ -98,7 +98,7 @@ Replace the placeholders of step 1 in every file. Write the agents' hook files l
    - Project: replace `<project>`, and `<sources>` with the source paths separated by spaces, each quoted if it needs it.
    - Global: replace `<project>` with nothing, which leaves `PROJECT=''`, and `<sources>` with `'*'`, quotes included.
 3. Only if chosen: the commit check, `<gate> commit-msg <message-file>`.
-   - Project, with no git hooks: write an executable `.githooks/commit-msg` containing `#!/bin/bash` and `exec scripts/ticket-gate.sh commit-msg "$1"`. `<gate> list` points `core.hooksPath` at `.githooks` when it is unset.
+   - Project, with no git hooks: write an executable `.githooks/commit-msg` containing `#!/bin/bash` and `exec scripts/ticket-gate.sh commit-msg "$@"`. `<gate> list` points `core.hooksPath` at `.githooks` when it is unset.
    - Project, with `core.hooksPath` set by the repo: add the command to the `commit-msg` hook there.
    - Project, with hooks only in the git directory, or `core.hooksPath` set globally: setting `core.hooksPath` for the repo would disable those hooks. Ask the user whether to move them into `.githooks` or skip the commit check.
    - Global, with Git 2.54 or later: run the commands below. With an older Git, skip the commit check. Never set `core.hooksPath` globally, because it disables the hooks of every repo.
