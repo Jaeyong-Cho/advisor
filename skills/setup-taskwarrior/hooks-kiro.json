@@ -1,0 +1,27 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "ticket-list",
+      "trigger": "SessionStart",
+      "action": { "type": "command", "command": "<hook-gate> list" }
+    },
+    {
+      "name": "ticket-edit",
+      "trigger": "PreToolUse",
+      "matcher": "^(fs_write|fs_append|str_replace|delete_file)$",
+      "action": { "type": "command", "command": "<hook-gate> edit" }
+    },
+    {
+      "name": "ticket-bash",
+      "trigger": "PreToolUse",
+      "matcher": "^execute_bash$",
+      "action": { "type": "command", "command": "<hook-gate> bash" }
+    },
+    {
+      "name": "ticket-stop",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "<hook-gate> stop | jq -r .reason" }
+    }
+  ]
+}

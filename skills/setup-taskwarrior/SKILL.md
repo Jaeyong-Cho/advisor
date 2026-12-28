@@ -1,92 +1,147 @@
 ---
 name: setup-taskwarrior
-description: Configure this repo to manage specs and tickets in Taskwarrior, with hooks that enforce the ticket lifecycle, so to-issues and the engineering skills publish there.
+description: Configure one repo, or every repo on the machine, to manage specs and tickets in Taskwarrior, with hooks for Claude Code, Codex, Copilot, Kiro, or pi that enforce the ticket lifecycle, so to-issues and the engineering skills publish there.
 disable-model-invocation: true
 ---
 
 # Setup Taskwarrior
 
-Record Taskwarrior as this repo's issue tracker and install the gate that enforces its ticket lifecycle. Use this in place of `/setup-matt-pocock-skills`: it writes the same `docs/agents/issue-tracker.md` that the engineering skills read.
+Record Taskwarrior as the issue tracker and install the gate that enforces its ticket lifecycle in the coding agents the user works with. Use this in place of `/setup-matt-pocock-skills`: it writes the same issue tracker document that the engineering skills read.
 
-## 1. Check the environment
+A project setup always wins: the global gate leaves every repo that has a `docs/agents/issue-tracker.md` alone, whichever tracker that names.
+
+## 1. Choose the scope and the agents
+
+Ask the user both questions together, and wait for the answers:
+
+- **Scope**: **project** (recommended, the default) sets up this repo and is committed with it. **Global** sets up this user's agents for every git repo that has no project setup.
+- **Agents**: which of Claude Code, Codex, Copilot CLI, Kiro, and pi to configure. Recommend the agent you are running in. Mention the others that are installed (`command -v claude codex copilot kiro-cli pi`) or already configured in the repo.
+
+Outside a git repo, only global is possible.
+
+**Done when:** the user has chosen one scope and at least one agent.
+
+The scope decides these values, used in every step below:
+
+| | Project | Global |
+| --- | --- | --- |
+| Tracker document `<tracker>` | `docs/agents/issue-tracker.md` | `~/.config/ticket-gate/issue-tracker.md` |
+| Gate `<gate>` | `scripts/ticket-gate.sh` | `~/.config/ticket-gate/ticket-gate.sh` |
+| Gate in hook files `<hook-gate>` | `"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"/scripts/ticket-gate.sh` | `~/.config/ticket-gate/ticket-gate.sh` |
+
+The agents decide the hook and instruction files:
+
+| Agent | Hook template | Project hooks | Global hooks | Global instructions |
+| --- | --- | --- | --- | --- |
+| Claude Code | [hooks.json](./hooks.json) | `.claude/settings.json` | `~/.claude/settings.json` | `~/.claude/rules/taskwarrior.md` |
+| Codex | [hooks.json](./hooks.json) | `.codex/hooks.json` | `~/.codex/hooks.json` | `~/.codex/AGENTS.md` |
+| Copilot CLI | [hooks-copilot.json](./hooks-copilot.json) | `.github/hooks/ticket-gate.json` | `~/.copilot/hooks/ticket-gate.json` | `~/.copilot/copilot-instructions.md` |
+| Kiro | [hooks-kiro.json](./hooks-kiro.json) | `.kiro/hooks/ticket-gate.json` | `~/.kiro/hooks/ticket-gate.json` | `~/.kiro/steering/taskwarrior.md` |
+| pi | [pi-extension.ts](./pi-extension.ts) | `.pi/extensions/ticket-gate.ts` | `~/.pi/agent/extensions/ticket-gate.ts` | `~/.pi/agent/AGENTS.md` |
+
+Use `$CLAUDE_CONFIG_DIR`, `$CODEX_HOME`, or `$COPILOT_HOME` in place of the agent's home directory when it is set.
+
+For an agent that is not in the table, look up its hook documentation. If it can run a command before a tool call and block the call, write hooks that call the gate's `list`, `edit`, `bash`, and `stop`. Otherwise give it the instructions only, and say that nothing enforces them there.
+
+## 2. Check the environment
 
 - Run `task --version </dev/null` and `jq --version`. If either is missing, stop and tell the user how to install it (`brew install task jq` on macOS). If `~/.taskrc` is missing, ask the user to run `task` once and accept creating it.
-- Read `docs/agents/issue-tracker.md`, `scripts/ticket-gate.sh`, `.claude/settings.json`, and the `## Agent skills` and `## Rules` sections of `CLAUDE.md` or `AGENTS.md`, if they exist.
-- Find the current git hooks: `git config --show-origin core.hooksPath`, and any file in `$(git rev-parse --git-common-dir)/hooks` that does not end in `.sample`.
+- Read the files from step 1 that already exist, for the chosen scope and agents. For project, also read `AGENTS.md` and `CLAUDE.md`.
+- For Kiro, check the version: these hooks need CLI 3 or IDE 1.0. With an older one, give it the instructions only.
+- Project: find the current git hooks: `git config --show-origin core.hooksPath`, and any file in `$(git rev-parse --git-common-dir)/hooks` that does not end in `.sample`.
+- Global: run `git --version`. The commit check needs Git 2.54, which can run hooks from its configuration beside a repo's own.
 
 **Done when:** `task` runs without prompting, and you know which tracker, gate, and hooks are already configured.
 
-## 2. Choose the project name and source paths
+## 3. Choose the project name and source paths
 
-**Project name**: default to the main checkout's directory name, which stays the same across worktrees:
+**Project scope**
 
-```bash
-basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-```
+- **Project name**: default to the main checkout's directory name, which stays the same across worktrees:
 
-Taskwarrior's database is shared by every repo on the machine. Check `task _projects` for the name. If it is already used, ask the user whether those tasks belong to this repo or a different name is needed.
+  ```bash
+  basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+  ```
 
-**Source paths**: the top-level directories that hold the product, such as `src`. A ticket whose commits change them closes only with a file attached that shows the result.
+  Taskwarrior's database is shared by every repo on the machine. Check `task _projects` for the name. If it is already used, ask the user whether those tasks belong to this repo or a different name is needed.
+- **Source paths**: the top-level directories that hold the product, such as `src`. A ticket whose commits change them closes only with a file attached that shows the result.
 
-**Done when:** one project name identifies this repo, and every source path exists.
+**Global scope**: there is nothing to choose. The gate names each repo's project after its main checkout's directory, and a ticket with any commit closes only with a file attached. Two settings change this for one repo:
 
-## 3. Confirm
+- `git config ticket-gate.project <name>`, when two repos have the same directory name
+- `git config ticket-gate.enabled false`, for a repo that should have no gate, such as a clone of someone else's project
 
-Show the user the project name, the source paths, and the files you will write or change. Say what will be refused from now on:
+**Done when:** for project, one project name identifies this repo, and every source path exists.
 
-- Claude Code edits in the repo while no ticket of the project is started
-- `task <uuid> done` from Claude Code, in favour of `scripts/ticket-gate.sh finish`
-- commits by anyone, in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. Everyone who commits needs `task`, `jq`, and that ticket in their own database.
+## 4. Confirm
 
-If another tracker is configured, say that this replaces it and that its issues are not migrated. If git hooks exist, say how the commit check joins them (step 4).
+Show the user the scope, the agents, the project name and source paths if chosen, and the files you will write or change. Say what will be refused from now on, in this repo or in every covered repo:
+
+- file edits by the chosen agents while no ticket of the project is started
+- `task <uuid> done` from those agents, in favour of `<gate> finish`
+- commits by anyone, in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. For project, everyone who commits needs `task`, `jq`, and that ticket in their own database. For global, this applies to the user's own commits in every covered repo.
+
+If another tracker is configured in the chosen scope, say that this replaces it and that its issues are not migrated. If git hooks exist, say how the commit check joins them (step 5).
 
 **Done when:** the user has approved.
 
-## 4. Write
+## 5. Write
 
-Write `.claude/settings.json` last: its hooks can take effect at once and refuse the remaining edits.
+Replace the placeholders of step 1 in every file. Write the agents' hook files last: they can take effect at once and refuse the remaining edits.
 
-1. `docs/agents/issue-tracker.md` from [issue-tracker-taskwarrior.md](./issue-tracker-taskwarrior.md). Replace every `<project>`, and `<sources>` with the source paths. Keep the other placeholders.
-2. `scripts/ticket-gate.sh` from [ticket-gate.sh](./ticket-gate.sh), executable. Replace `<project>`, and `<sources>` with the source paths separated by spaces, each quoted if it needs it.
-3. The commit check, `scripts/ticket-gate.sh commit-msg "$1"`:
-   - With no git hooks: write an executable `.githooks/commit-msg` containing `#!/bin/bash` and `exec scripts/ticket-gate.sh commit-msg "$1"`. `ticket-gate.sh list` points `core.hooksPath` at `.githooks` when it is unset.
-   - With `core.hooksPath` set by the repo: add the command to the `commit-msg` hook there.
-   - With hooks only in the git directory, or `core.hooksPath` set globally: setting `core.hooksPath` for the repo would disable those hooks. Ask the user whether to move them into `.githooks` or skip the commit check.
-4. `CLAUDE.md` if it exists, otherwise `AGENTS.md`. If neither exists, ask which one to create. Add this, or update the matching parts and leave the rest alone:
+1. `<tracker>` from [issue-tracker-taskwarrior.md](./issue-tracker-taskwarrior.md). Keep the placeholders not named here.
+   - Project: replace every `<project>`, and `<sources>` with the source paths.
+   - If the commit check of item 3 is skipped, leave its sentence out of the rules table.
+   - Global: replace the `**Project:**` line with "**Project:** `<project>` below stands for the name that `<gate> list` prints first, run in the repo." and keep the other `<project>`s. Replace every `<sources>`, with its backticks, with "any file".
+2. `<gate>` from [ticket-gate.sh](./ticket-gate.sh), executable.
+   - Project: replace `<project>`, and `<sources>` with the source paths separated by spaces, each quoted if it needs it.
+   - Global: replace `<project>` with nothing, which leaves `PROJECT=''`, and `<sources>` with `'*'`, quotes included.
+3. The commit check, `<gate> commit-msg <message-file>`.
+   - Project, with no git hooks: write an executable `.githooks/commit-msg` containing `#!/bin/bash` and `exec scripts/ticket-gate.sh commit-msg "$1"`. `<gate> list` points `core.hooksPath` at `.githooks` when it is unset.
+   - Project, with `core.hooksPath` set by the repo: add the command to the `commit-msg` hook there.
+   - Project, with hooks only in the git directory, or `core.hooksPath` set globally: setting `core.hooksPath` for the repo would disable those hooks. Ask the user whether to move them into `.githooks` or skip the commit check.
+   - Global, with Git 2.54 or later: run the commands below. With an older Git, skip the commit check. Never set `core.hooksPath` globally, because it disables the hooks of every repo.
+
+     ```bash
+     git config --global hook.ticket-gate.command '~/.config/ticket-gate/ticket-gate.sh commit-msg'
+     git config --global hook.ticket-gate.event commit-msg
+     ```
+4. The pointer below, which is the same for both scopes. Skip a file that already has it. If the file has another `### Issue tracker` section, or a `## Rules` table about tickets from an earlier version of this skill, replace that. Leave the rest of the file alone.
+   - Project: `AGENTS.md`, which every agent in the table reads. If `CLAUDE.md` exists, Claude Code is chosen, and `CLAUDE.md` neither imports nor links to `AGENTS.md`, write it to `CLAUDE.md` too. If only `CLAUDE.md` exists and Claude Code is the only agent, write it there instead.
+   - Global: the global instructions file of each chosen agent.
 
 ```markdown
 ## Agent skills
 
 ### Issue tracker
 
-Specs and tickets live in Taskwarrior under the project `<project>`. Triage labels are tags. See `docs/agents/issue-tracker.md`.
+Before starting a task, read the first of these that exists and follow it, including its rules:
 
-## Rules
+1. `docs/agents/issue-tracker.md` in the repo
+2. `~/.config/ticket-gate/issue-tracker.md`
 
-Every task has a ticket, including small fixes. The checks are in `scripts/ticket-gate.sh`.
-
-| Rule | Enforced by |
-| --- | --- |
-| Check the open tickets before starting a task: `scripts/ticket-gate.sh list` | `SessionStart` hook prints them. Matching the task to an existing ticket is your judgment. |
-| Start the matching ticket, or create one and start it, before working | `PreToolUse` hook refuses edits while no ticket is started. The `commit-msg` git hook requires a `Ticket: <uuid>` trailer. |
-| Close the ticket when its work is finished | `Stop` hook asks when a committed ticket is still started. |
-| Close it with its result attached: `scripts/ticket-gate.sh finish <uuid> "<outcome>" <file>...` | `PreToolUse` hook refuses `task <uuid> done`. `finish` refuses a ticket whose commits change `<sources>` when no file is attached. Whether the file shows the result is your judgment. |
-| A spec depends on every ticket of its feature: `modify depends:<ticket>` on the spec | `scripts/ticket-gate.sh list` warns about an open spec that misses one. |
+If neither exists, ignore this section.
 ```
 
-   If the commit check was skipped, leave its sentence out of the table.
-5. `.claude/settings.json`: merge in the hooks from [claude-settings.json](./claude-settings.json). Keep every existing setting and hook, and add no hook twice.
+5. Each chosen agent's hook file from its template. In the JSON files, escape the quotes of `<hook-gate>`. Merge into an existing file: keep every existing setting and hook, and add no hook twice.
 
-**Done when:** the written files have no `<project>` or `<sources>` left, and the instruction file has exactly one `### Issue tracker` section.
+**Done when:** the written files have no `<gate>`, `<hook-gate>`, `<tracker>`, or `<sources>` left, no `<project>` except in the global tracker document, and each instruction file has exactly one `### Issue tracker` section.
 
-## 5. Verify
+## 6. Verify
 
-- `scripts/ticket-gate.sh list` prints the open tickets without an error.
-- `git config core.hooksPath` names the directory that holds the commit check, unless it was skipped.
-- `jq . .claude/settings.json` succeeds.
+- `<gate> list` prints the open tickets without an error. For global, run it in a git repo without a project setup, since it prints nothing elsewhere.
+- Unless the commit check was skipped: for project, `git config core.hooksPath` names the directory that holds it. For global, `git hook list commit-msg` includes `ticket-gate`.
+- `jq .` succeeds on every JSON hook file written.
 
 **Done when:** all three hold.
 
-## 6. Report
+## 7. Report
 
-Tell the user the project name, the files written, and that `scripts/ticket-gate.sh list` lists the repo's open tickets. The Claude Code hooks are sure to be active from the next session. Committing the setup itself already needs a started ticket: offer to create one.
+Tell the user the scope, the agents, the files written, and that `<gate> list` lists a repo's open tickets. The hooks are sure to be active from the next session. Then add what applies:
+
+- **Codex** skips new and changed hooks until the user reviews them with `/hooks`. Project hooks also need the project to be trusted.
+- **Copilot and pi** load project hooks only in a trusted folder.
+- **Copilot** also runs the hooks in a repo's `.claude/settings.json`. With both configured the checks run twice, which is harmless.
+- **Kiro** cannot continue a finished turn, so the question about closing a ticket reaches the agent only as context.
+- **Project**: committing the setup itself already needs a started ticket. Offer to create one.
+- **Global**: how to rename or exclude a repo (step 3), and that running this skill for a project replaces the global setup in that repo.

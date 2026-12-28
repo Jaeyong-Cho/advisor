@@ -68,4 +68,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ### Issue tracker
 
-Specs and tickets live in Taskwarrior under the project `advisor`. Triage labels are tags. See `docs/agents/issue-tracker.md`.
+Before starting a task, read the first of these that exists and follow it, including its rules:
+
+1. `docs/agents/issue-tracker.md` in the repo
+2. `~/.config/ticket-gate/issue-tracker.md`
+
+If neither exists, ignore this section.

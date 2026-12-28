@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "<hook-gate> list" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Edit|Write|NotebookEdit", "hooks": [{ "type": "command", "command": "<hook-gate> edit" }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "<hook-gate> bash" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "<hook-gate> stop" }] }
+    ]
+  }
+}

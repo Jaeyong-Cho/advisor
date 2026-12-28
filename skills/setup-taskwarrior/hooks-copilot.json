@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      { "type": "command", "bash": "<hook-gate> list | jq -Rs '{additionalContext: .}'" }
+    ],
+    "PreToolUse": [
+      { "type": "command", "matcher": "Edit|Write", "bash": "<hook-gate> edit" },
+      { "type": "command", "matcher": "Bash", "bash": "<hook-gate> bash" }
+    ],
+    "Stop": [
+      { "type": "command", "bash": "<hook-gate> stop" }
+    ]
+  }
+}

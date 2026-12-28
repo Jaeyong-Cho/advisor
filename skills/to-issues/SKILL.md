@@ -13,7 +13,8 @@ Turn the problem, requirements, expected results, and work units agreed in the c
 The tracker is Taskwarrior unless the repo configures another one:
 
 - If `docs/agents/issue-tracker.md` exists, follow it.
-- Otherwise, follow [issue-tracker-taskwarrior.md](../setup-taskwarrior/issue-tracker-taskwarrior.md). Use the main checkout's directory name as `<project>`: `basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`. Do not stop for setup. `/setup-taskwarrior` is only needed to save this configuration in the repo, choose another project name, or enforce the ticket lifecycle. Until it runs, the repo has no `scripts/ticket-gate.sh`; publishing does not need it.
+- Otherwise, if `~/.config/ticket-gate/issue-tracker.md` exists, follow it. It is the global setup.
+- Otherwise, follow [issue-tracker-taskwarrior.md](../setup-taskwarrior/issue-tracker-taskwarrior.md). Use the main checkout's directory name as `<project>`: `basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`. Do not stop for setup. `/setup-taskwarrior` is only needed to save this configuration in the repo, choose another project name, or enforce the ticket lifecycle. Until it runs, there is no `<gate>` script and the document's `## Rules` do not apply; publishing needs neither.
 
 This replaces the instructions in `to-spec` and `to-tickets` to run `/setup-matt-pocock-skills`. If the tracker is Taskwarrior and `task` is not installed, stop and tell the user to install it.
 
