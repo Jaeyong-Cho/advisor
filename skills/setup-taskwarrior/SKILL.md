@@ -17,10 +17,11 @@ Ask the user these questions together, and wait for the answers:
 - **Scope**: **project** (recommended, the default) sets up this repo and is committed with it. **Global** sets up this user's agents for every git repo that has no project setup.
 - **Agents**: which of Claude Code, Codex, Copilot CLI, Kiro, and pi to configure. Recommend the agent you are running in. Mention the others that are installed (`command -v claude codex copilot kiro-cli pi`) or already configured in the repo.
 - **Commit check**: whether to also install a `commit-msg` git hook that refuses commits, by anyone in any tool, without a `Ticket: <uuid>` trailer naming a started ticket. **No** is the default. Without it the agents' hooks still work, but the trailer is only an instruction. The question about closing a committed ticket, and the file that `finish` requires, miss commits that lack it.
+- **Planning attributes**: whether agents should set `scheduled`, `due`, and `priority` on the tasks they create, by their own judgment, whenever the user does not give them. **Yes** is the default. Without it, agents set only the ones the user gives.
 
 Outside a git repo, only global is possible.
 
-**Done when:** the user has chosen one scope, at least one agent, and whether to install the commit check.
+**Done when:** the user has chosen one scope, at least one agent, whether to install the commit check, and whether agents set the planning attributes.
 
 The scope decides these values, used in every step below:
 
@@ -76,7 +77,7 @@ For an agent that is not in the table, look up its hook documentation. If it can
 
 ## 4. Confirm
 
-Show the user the scope, the agents, the project name and source paths if chosen, and the files you will write or change. Say what will be refused from now on, in this repo or in every covered repo:
+Show the user the scope, the agents, whether agents set the planning attributes, the project name and source paths if chosen, and the files you will write or change. Say what will be refused from now on, in this repo or in every covered repo:
 
 - file edits by the chosen agents while no ticket of the project is started
 - `task <uuid> done` from those agents, in favour of `<gate> finish`
@@ -93,6 +94,11 @@ Replace the placeholders of step 1 in every file. Write the agents' hook files l
 1. `<tracker>` from [issue-tracker-taskwarrior.md](./issue-tracker-taskwarrior.md). Keep the placeholders not named here.
    - Project: replace every `<project>`, and `<sources>` with the source paths.
    - If the commit check of item 3 is not chosen or is skipped, leave its sentence out of the rules table.
+   - Unless the user declined the planning attributes, add this after the **Create** item of `## Operations`. If declined, leave it out, and remove it from an existing document.
+
+     ```markdown
+     - **Planning attributes**: when creating a task, also set `scheduled:<YYYY-MM-DD> due:<YYYY-MM-DD> priority:<H|M|L>` before the `--`. Use the values the user gives, and always fill in the rest by your own judgment, without asking. Judge from the request, the size of the work, its dependencies, and the other open tasks: `scheduled` is when work can start, not before its blockers are due; `due` is when it should be finished, not before `scheduled`, and for a spec not before its tickets; `priority` is its importance relative to the other open tasks. Tell the user the values you chose and why, so they can correct them.
+     ```
    - Global: replace the `**Project:**` line with "**Project:** `<project>` below stands for the name that `<gate> list` prints first, run in the repo." and keep the other `<project>`s. Replace every `<sources>`, with its backticks, with "any file".
 2. `<gate>` from [ticket-gate.sh](./ticket-gate.sh), executable.
    - Project: replace `<project>`, and `<sources>` with the source paths separated by spaces, each quoted if it needs it.
